@@ -57,6 +57,20 @@ jobs:
     permissions:
       contents: write
       id-token: write
+    # A real Postgres: the payment options tests save, seal and read keys in it.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PG_HOST: localhost
+      PG_PORT: '5432'
+      PG_USER: postgres
+      PG_PASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
         with:
