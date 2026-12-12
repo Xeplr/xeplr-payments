@@ -51,3 +51,10 @@ test('payment links with a wrong client secret: refused in PayU\'s words', { ski
   var bad = payments.gateway('payu', { key: E.PAYU_TEST_KEY, salt: E.PAYU_TEST_SALT, clientId: E.PAYU_TEST_CLIENT_ID, clientSecret: 'wrong', merchantId: E.PAYU_TEST_MERCHANT_ID, test: true });
   await assert.rejects(bad.createLink({ amount: 100, description: 'x' }), function(e) { assert.equal(e.code, 'GATEWAY_REFUSED', e.message); return true; });
 });
+
+test('checkKeys: the real key and salt are taken; a wrong salt is refused', { skip: skipCore }, async function() {
+  var good = await gw().checkKeys();
+  assert.equal(good.ok, true, good.message);
+  var bad = await payments.gateway('payu', { key: E.PAYU_TEST_KEY, salt: 'wrong-salt', test: true }).checkKeys();
+  assert.equal(bad.ok, false, bad.message);
+});

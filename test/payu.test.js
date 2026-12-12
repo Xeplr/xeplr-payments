@@ -186,3 +186,9 @@ test('refused before any call: links without their sign-in settings, UPI without
   await assert.rejects(gw.upiIntent({ amount: 100, orderId: 'O1', description: 'x', customer: customer, device: { ip: 'i', userAgent: 'u' } }),
     function(e) { return e.code === 'INVALID_INPUT' && /return address/.test(e.message); });
 });
+
+test('checkKeys: "Not Found" for an order nobody made means the key and salt were taken; else PayU\'s words', function() {
+  assert.deepEqual(ans.keysCheckOf({ status: 0, transaction_details: { K1: { mihpayid: 'Not Found', status: 'Not Found' } } }, 'K1'), { ok: true, message: 'PayU took the merchant key and salt.' });
+  assert.deepEqual(ans.keysCheckOf({ status: 0, msg: 'Invalid Hash.' }, 'K1'), { ok: false, message: 'PayU refused the merchant key or salt: Invalid Hash.' });
+  assert.equal(ans.keysCheckOf(null, 'K1').message, 'PayU refused the merchant key or salt.');
+});

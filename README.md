@@ -37,6 +37,7 @@ Every gateway answers to the same contract (`lib/contract.js`):
 | `refund` | `paymentId, { amount, refundId? }` | **refund:** `{ gatewayRefundId, paymentId, amount, status: 'pending'\|'succeeded'\|'failed' }` |
 | `refundStatus` | `gatewayRefundId` | **refund** |
 | `parseWebhook` | `{ body, headers }` | **event:** `{ type, verified, payment? \| refund? \| dispute? }` |
+| `checkKeys` | nothing | **check:** `{ ok, message }`: asks the gateway whether it takes these keys. Moves no money |
 
 Every answer also carries `gateway` (its name) and `raw` (what the gateway said, for your records).
 
@@ -102,6 +103,37 @@ What each function uses at PayU:
 
 **No cards by API.** Sending card numbers through your own server needs PCI-DSS certification. Use a payment link for cards.
 
+## Payment options: keys kept in the app's database
+
+`@xeplr/payments/options` keeps **one set of payment options per app**: which gateways are on, which one is the default, and each gateway's test and live keys side by side. People set them on the **Payment options** page (`@xeplr/ui-payments`); your server pays with whatever is saved there:
+
+```js
+var options = require('@xeplr/payments/options');
+
+var gw  = await options.open();         // the default gateway, in its own mode (test or live)
+var payu = await options.open('payu');  // a named one
+```
+
+`open()` refuses, in plain words, when no gateway is on, the one named is off, or its keys for the current mode are not all entered.
+
+**Each gateway has its own Test / Live switch.** Test keys and live keys are both kept; the switch picks which are used. A gateway cannot go live until its required live keys are saved. Several gateways can be on; exactly one is the default (turning the default off passes it to the next one that is on).
+
+**Secrets never come back.** Salts and client secrets are sealed with `ENCRYPTION_KEY` (`@xeplr/utils`). The page only learns that one is saved; an empty secret on save keeps the saved one. "Test keys" asks the gateway with `checkKeys` and moves no money.
+
+**Setup in the host app:**
+
+1. Run `options.migrationsDir` in the app's database (table `payment_options`, one row per gateway) and `options.authMigrationsDir` in its auth database via `XEPLR_AUTH_MIGRATIONS`. Bind the models (`@xeplr/db`).
+2. Spread `options.requiredEnv` (`ENCRYPTION_KEY`, **required**: the keys are sealed with it) into `env.required.js`.
+3. Mount the routes: `app.use('/api/payments', options.router({ requireApi, audit }))`.
+
+| Route | Does | API name |
+|---|---|---|
+| `GET /options` | Every gateway: on, default, mode, its fields, each mode's non-secret values and which secrets are saved | `List payment options` |
+| `PATCH /options/:gateway` | `{ enabled?, mode?, isDefault?, keys?: { test?, live? } }` | `Save payment options` |
+| `POST /options/:gateway/test` | `{ mode, keys? }` → `{ ok, message }` | `Test payment keys` |
+
+**Super Admin only, on purpose.** These keys move money for the whole app, not for one company, so the auth migration maps the three APIs and the **Payment options** menu to Super Admin alone (groups `payments:view`, `payments:manage`). A company admin cannot see or change them.
+
 ## Adding a gateway
 
 ```js
@@ -123,4 +155,5 @@ npm test
 
 - The contract, PayU's hashes, its requests and its documented answers are tested without PayU.
 - The network helper and the webhook are tested on real local servers.
+- The payment options are tested on a real Postgres database, made and dropped by the test.
 - `test/payu.live.test.js` calls **PayU's test mode** when `PAYU_TEST_KEY` and `PAYU_TEST_SALT` are set (plus `PAYU_TEST_CLIENT_ID`, `PAYU_TEST_CLIENT_SECRET` and `PAYU_TEST_MERCHANT_ID` for links). No money moves.

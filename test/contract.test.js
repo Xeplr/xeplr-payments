@@ -127,3 +127,10 @@ test('link answers: id, https address, status, amount, expiry', function() {
   assert.equal(p.ERROR_CODES.length, 8);
   assert.deepEqual(p.EVENT_TYPES.slice(0, 2), ['payment.paid', 'payment.failed']);
 });
+
+test('a check answer says ok and what was found', function() {
+  var contract = require('../lib/contract');
+  assert.throws(function() { contract.checkAnswer('t', 'checkKeys', { ok: 'yes' }); }, function(e) { return /check.ok/.test(e.message) && /check.message/.test(e.message); });
+  assert.throws(function() { contract.checkAnswer('t', 'checkKeys', null); }, /check object/);
+  assert.deepEqual(contract.checkAnswer('t', 'checkKeys', { ok: true, message: 'fine' }), { ok: true, message: 'fine' });
+});
