@@ -1,0 +1,66 @@
+{
+  "name": "@xeplr/payments",
+  "version": "0.0.0",
+  "description": "One contract for payment gateways, API only — PayU first: payment links, UPI intent, status, refunds and signed webhooks, every gateway answering in the same shapes",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "options.js",
+    "lib/",
+    "migrations/",
+    "migrations-auth/"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "payments",
+    "payment-gateway",
+    "payu",
+    "upi",
+    "refunds",
+    "webhook",
+    "india",
+    "xeplr"
+  ],
+  "author": "xeplr",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xeplr/xeplr-payments.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "devDependencies": {
+    "@xeplr/db": "^1.2.1",
+    "@xeplr/utils": "^2.3.0",
+    "express": "^5.3.0",
+    "knex": "^3.3.0",
+    "pg": "^8.23.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./options": "./options.js",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "@xeplr/db": "^1.2.0",
+    "@xeplr/utils": "^2.3.0",
+    "express": "^4.0.0 || ^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@xeplr/db": {
+      "optional": true
+    },
+    "@xeplr/utils": {
+      "optional": true
+    },
+    "express": {
+      "optional": true
+    }
+  }
+}
