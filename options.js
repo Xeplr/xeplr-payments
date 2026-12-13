@@ -6,7 +6,8 @@
 //   1. runs migrationsDir in its own database and authMigrationsDir in its auth
 //      database (XEPLR_AUTH_MIGRATIONS), and binds its models (@xeplr/db);
 //   2. spreads requiredEnv into env.required.js (keys are sealed with it);
-//   3. mounts router({ requireApi }) under e.g. /api/payments, catalog beside it;
+//   3. mounts router({ requireApi }) under e.g. /api/payments, catalog beside it,
+//      and webhooks({ receive }) at the same place: the addresses the page shows;
 //   4. pays with `await options.open()` (the default) or `options.open('payu')`.
 var path = require('path');
 var store = require('./lib/options/store');
@@ -18,6 +19,8 @@ module.exports = {
   save: store.save,
   test: store.test,
   router: routes.router,
+  webhooks: require('./lib/options/webhooks').webhooks,
+  webhooksCatalog: require('./lib/options/catalog').webhooks,
   API: routes.API,
   catalog: require('./lib/options/catalog'),
   PaymentOption: store.PaymentOption,

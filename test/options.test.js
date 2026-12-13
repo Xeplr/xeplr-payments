@@ -207,3 +207,52 @@ test('without ENCRYPTION_KEY a secret is refused, not stored in the open', async
     assert.match(r.body.message, /ENCRYPTION_KEY is required/);
   } finally { process.env.ENCRYPTION_KEY = k; }
 });
+
+test('the webhook address: checked with the keys saved NOW, so Test → Live counts at once; a test payment never lands in live', async function() {
+  var hash = require('../lib/gateways/payu/hash');
+  var got = [];
+  var quiet = { info: function() {}, warn: function() {} };
+  var app = express();
+  app.use(options.webhooks({ receive: function(e) { got.push(e); }, log: quiet }));
+  var s = await new Promise(function(r) { var x = app.listen(0, '127.0.0.1', function() { r(x); }); });
+  var at = 'http://127.0.0.1:' + s.address().port;
+  function post(name, fields) {
+    return fetch(at + '/' + name + '/webhook', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() }).then(function(r) { return r.status; });
+  }
+  function paid(txnid, salt) {
+    var f = { key: 'whKey1', txnid: txnid, amount: '100.00', productinfo: 'Order ' + txnid, firstname: 'Asha', email: 'asha@example.com', status: 'success', mihpayid: '4039' + txnid.length, mode: 'UPI' };
+    return Object.assign(f, { hash: hash.answerHash(f, salt) });
+  }
+  var testSalt = 'wh-test-' + crypto.randomBytes(4).toString('hex');
+  var liveSalt = 'wh-live-' + crypto.randomBytes(4).toString('hex');
+  try {
+    assert.equal(await post('nopay', paid('W0', testSalt)), 404, 'no such gateway');
+    await call('PATCH', '/options/payu', { mode: 'test', keys: { test: { key: '', salt: '' } } });
+    await knex('payment_options').where({ gateway: 'payu' }).update({ secretsTest: null, saltTest: null });
+    assert.equal(await post('payu', paid('W1', testSalt)), 503, 'keys not entered: the gateway sends it again later');
+
+    await call('PATCH', '/options/payu', { enabled: true, keys: { test: { key: 'whKey1', salt: testSalt }, live: { key: 'whKey1', salt: liveSalt } } });
+    assert.equal(await post('payu', paid('W2', testSalt)), 200, 'a payment signed with the test salt, in test');
+    assert.equal(await post('payu', paid('W3', liveSalt)), 401, 'the live salt is not used in test');
+
+    assert.equal((await call('PATCH', '/options/payu', { mode: 'live' })).status, 200);
+    assert.equal(await post('payu', paid('W4', liveSalt)), 200, 'switched to live: the next call uses the live salt, no restart');
+    assert.equal(await post('payu', paid('W5', testSalt)), 401, 'a test payment after going live is refused');
+
+    await new Promise(function(r) { setImmediate(r); });
+    assert.deepEqual(got.map(function(e) { return [e.type, e.mode, e.gateway, e.payment.orderId]; }), [['payment.paid', 'test', 'payu', 'W2'], ['payment.paid', 'live', 'payu', 'W4']]);
+
+    await call('PATCH', '/options/payu', { enabled: false });
+    assert.equal(await post('payu', paid('W6', liveSalt)), 200, 'turned off: a payment begun before still lands');
+  } finally { s.close(); await call('PATCH', '/options/payu', { mode: 'test' }); }
+});
+
+test('options.webhooks needs receive; its catalog lists exactly its route, public', function() {
+  assert.throws(function() { options.webhooks({}); }, /pass \{ receive\(event\) \}/);
+  var r = options.webhooks({ receive: function() {} });
+  var served = r.stack.map(function(l) { return Object.keys(l.route.methods)[0].toUpperCase() + ' ' + l.route.path; });
+  assert.deepEqual(served, options.webhooksCatalog.routes.map(function(c) { return c.method + ' ' + c.path; }));
+  assert.equal(options.webhooksCatalog.routes[0].public, true);
+  var sql = fs.readFileSync(path.join(options.authMigrationsDir, 'payments_0002_webhooks.sql'), 'utf8');
+  assert.match(sql, /'Payment webhook', 'payments:webhook', true/);
+});

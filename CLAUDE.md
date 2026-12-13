@@ -15,7 +15,8 @@ No dependencies.
 - `options.js` (`@xeplr/payments/options`) — the app's saved options: `open`, `list`, `save`, `test`, `router`, `catalog`, `requiredEnv`, both migration dirs. Kept apart so the core needs no database.
 - `lib/options/store.js` — `PaymentOption` (table `payment_options`, one row per gateway, app-wide: `multiTenant` false). `shown()` never returns secrets; `save` keeps a saved secret when the box is empty; the default moves to the next gateway that is on; `open()` refuses in plain words.
 - `lib/options/router.js` — GET /options, PATCH /options/:gateway, POST /options/:gateway/test (`API` names). `lib/options/catalog.js` — groups + menu.
-- `migrations/` (payment_options) and `migrations-auth/` (menu + apis, **Super Admin only**: app-wide keys).
+- `lib/options/webhooks.js` — `webhooks({ receive, log })`: POST /:gateway/webhook, PUBLIC; per call `store.forWebhook` opens the gateway with the keys of its CURRENT mode (off is fine; no keys = 503), then `lib/webhook.js`; adds `mode` to the event. Catalog `catalog.webhooks`.
+- `migrations/` (payment_options) and `migrations-auth/` (menu + apis, **Super Admin only**: app-wide keys; 0002 = the public webhook row).
 - `lib/body.js` — `readBody`: object / JSON / form. `lib/errors.js` — `PaymentError` + the codes.
 
 ## To change X, edit Y
@@ -33,6 +34,8 @@ No dependencies.
 - Payment-link webhooks are signed with the CLIENT SECRET, other payments with the SALT (`answers.signedPayment` tries both).
 - UNCONFIRMED until the live test runs: where PayU's intent answer keeps `intentURIData` (`answers.findIntent` searches), and that `cancel_refund_transaction` uses the standard `key|command|var1|salt` hash.
 - UPI Collect is gone (NPCI, 28 Feb 2026): do not add it. Cards by API need PCI-DSS: do not add them.
+
+- Never open the webhook's gateway once at boot: keys and mode change on the page. Never accept the other mode's signature: a test payment would mark a live order paid.
 
 ## Tests
 
