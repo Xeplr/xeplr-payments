@@ -1,6 +1,6 @@
 {
   "name": "@xeplr/payments",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One contract for payment gateways, API only — PayU first: payment links, UPI intent, status, refunds and signed webhooks, every gateway answering in the same shapes",
   "main": "index.js",
   "files": [
