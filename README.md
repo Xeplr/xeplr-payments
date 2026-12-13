@@ -125,12 +125,23 @@ var payu = await options.open('payu');  // a named one
 1. Run `options.migrationsDir` in the app's database (table `payment_options`, one row per gateway) and `options.authMigrationsDir` in its auth database via `XEPLR_AUTH_MIGRATIONS`. Bind the models (`@xeplr/db`).
 2. Spread `options.requiredEnv` (`ENCRYPTION_KEY`, **required**: the keys are sealed with it) into `env.required.js`.
 3. Mount the routes: `app.use('/api/payments', options.router({ requireApi, audit }))`.
+4. Mount the webhook addresses at the same place, and say what a confirmed payment does:
+
+```js
+app.use('/api/payments', options.webhooks({
+  receive: async function(event) { /* event.type 'payment.paid', event.mode 'live', event.payment.orderId: mark the order paid */ },
+  log: logger
+}));
+```
+
+**Webhooks follow the page.** The page shows each gateway's address (`/api/payments/payu/webhook`): paste it once in the gateway's dashboard. Every call is checked with the keys saved on the page **for the mode the gateway is in now**, read on each call: change a key, or switch Test → Live, and the next call uses it, with no restart. A test payment arriving after going live is refused (401), so it never marks a real order paid. A gateway that is off still takes calls (a payment started before it was turned off must land); one whose keys are not entered answers 503 so the gateway sends it again. Each event carries `mode` beside `gateway`. This route is **public** (the gateway calls it, nobody signs in): the gateway's signature is the check. Its catalog is `options.webhooksCatalog`; its row is `migrations-auth/payments_0002_webhooks.sql`.
 
 | Route | Does | API name |
 |---|---|---|
 | `GET /options` | Every gateway: on, default, mode, its fields, each mode's non-secret values and which secrets are saved | `List payment options` |
 | `PATCH /options/:gateway` | `{ enabled?, mode?, isDefault?, keys?: { test?, live? } }` | `Save payment options` |
 | `POST /options/:gateway/test` | `{ mode, keys? }` → `{ ok, message }` | `Test payment keys` |
+| `POST /:gateway/webhook` | The gateway's call (`options.webhooks`). **Public**: checked by its signature | `Payment webhook` |
 
 **Super Admin only, on purpose.** These keys move money for the whole app, not for one company, so the auth migration maps the three APIs and the **Payment options** menu to Super Admin alone (groups `payments:view`, `payments:manage`). A company admin cannot see or change them.
 
